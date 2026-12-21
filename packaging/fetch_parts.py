@@ -11,6 +11,7 @@ import hashlib
 import shutil
 import subprocess
 import sys
+import time
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -44,6 +45,30 @@ def fetch(folder: Path, name: str) -> Path:
     return target
 
 
+def unpack_tesseract(build: Path, setup: Path) -> Path:
+    """The installer's files: unpacked by 7-Zip, or else installed silently.
+
+    The silent installer hands over to a second process and returns at once, so its
+    files are waited for.
+    """
+    target = build / "tesseract-installed"
+    shutil.rmtree(target, ignore_errors=True)
+    seven = shutil.which("7z") or r"C:\Program Files\7-Zip\7z.exe"
+    if Path(seven).is_file():
+        subprocess.run([seven, "x", "-y", f"-o{target}", str(setup)], check=True,
+                       stdout=subprocess.DEVNULL)
+        if (target / "tesseract.exe").is_file():
+            return target
+    subprocess.run([str(setup), "/S", f"/D={target}"], check=True)
+    for _ in range(300):
+        for place in (target, Path(r"C:\Program Files\Tesseract-OCR")):
+            if (place / "tesseract.exe").is_file() and (place / "tessdata" / "eng.traineddata").is_file():
+                time.sleep(5)  # let the installer finish writing
+                return place
+        time.sleep(1)
+    sys.exit("Tesseract could not be unpacked")
+
+
 def main() -> None:
     build = Path(sys.argv[1]).resolve()
 
@@ -60,9 +85,7 @@ def main() -> None:
 
     # The Tesseract installer is run silently into a scratch folder, then only the
     # program, its libraries and three language files are kept.
-    installed = build / "tesseract-installed"
-    shutil.rmtree(installed, ignore_errors=True)
-    subprocess.run([str(fetch(build, "tesseract-setup.exe")), "/S", f"/D={installed}"], check=True)
+    installed = unpack_tesseract(build, fetch(build, "tesseract-setup.exe"))
     tesseract = build / "tesseract"
     shutil.rmtree(tesseract, ignore_errors=True)
     (tesseract / "tessdata").mkdir(parents=True)
