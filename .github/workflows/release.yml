@@ -1,0 +1,107 @@
+# Builds the Windows installer and publishes it as a release, which the installed
+# apps pick up within the hour.
+#
+#   git tag v1.2.3 && git push origin v1.2.3     builds, tests and publishes 1.2.3
+#   "Run workflow" on GitHub                      builds and tests only (no release)
+name: Windows release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Version
+        run: |
+          if ("${{ github.ref_type }}" -eq "tag") { $v = "${{ github.ref_name }}".Substring(1) } else { $v = "0.0.1" }
+          python packaging/set_version.py $v
+          "APP_VERSION=$v" >> $env:GITHUB_ENV
+
+      - name: Python packages
+        run: python -m pip install -r requirements-dev.txt "pyinstaller>=6.16,<7" "pillow>=11"
+
+      - name: Windows parts (llama.cpp, Tesseract), checked by SHA-256
+        run: python packaging/fetch_parts.py build
+
+      - name: Tests on Windows
+        env:
+          TESSDATA_PREFIX: ${{ github.workspace }}\build\tesseract\tessdata
+        run: |
+          $env:PATH = "${{ github.workspace }}\build\tesseract;$env:PATH"
+          python -m pytest -q
+
+      - name: Program
+        run: |
+          python packaging/make_icon.py build/icon.ico
+          pyinstaller --noconfirm --distpath dist --workpath build/pyinstaller packaging/anonimizator.spec
+
+      - name: Installer
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; }
+          & $iscc "/DAppVersion=$env:APP_VERSION" packaging\installer.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      # The model is downloaded by the app itself the first time; later builds reuse it.
+      - name: Model for the test (cache)
+        uses: actions/cache@v4
+        with:
+          path: ~\AppData\Local\Anonimizator\modele\Qwen3-8B-Q4_K_M.gguf
+          key: qwen3-8b-q4km-d98cdcbd
+
+      - name: Install silently and use the installed app
+        run: |
+          $setup = "dist\Anonimizator-Setup-$env:APP_VERSION.exe"
+          $p = Start-Process $setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NOLAUNCH=1" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "installer failed: $($p.ExitCode)" }
+          $exe = "$env:LOCALAPPDATA\Programs\Anonimizator\Anonimizator.exe"
+          $files = "${{ github.workspace }}\tests\fixtures\contract_vanzare.docx", "${{ github.workspace }}\tests\fixtures\procura_speciala_scanat.pdf"
+          $p = Start-Process $exe -ArgumentList (@("--smoke", "${{ github.workspace }}\smoke.json") + $files) -Wait -PassThru
+          Get-Content smoke.json
+          Get-Content "$env:LOCALAPPDATA\Anonimizator\motor.txt" -Tail 20 -ErrorAction SilentlyContinue
+          if ($p.ExitCode -ne 0) { throw "the installed app failed its test" }
+          python packaging/check_smoke.py smoke.json
+
+      - name: Sign the release description
+        if: github.ref_type == 'tag'
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: python packaging/sign_release.py dist $env:APP_VERSION
+
+      - name: Publish
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" `
+            "dist\Anonimizator-Setup-$env:APP_VERSION.exe" dist\latest.json dist\latest.json.sig `
+            --title "Anonimizator $env:APP_VERSION" `
+            --notes "Instalați cu Anonimizator-Setup-$env:APP_VERSION.exe. Aplicațiile deja instalate se actualizează singure în cel mult o oră."
+
+      - name: Keep the test build
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Anonimizator-Setup-test
+          path: dist\Anonimizator-Setup-*.exe
+          retention-days: 7

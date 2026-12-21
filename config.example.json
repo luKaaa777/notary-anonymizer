@@ -1,0 +1,5 @@
+{
+  "api_key": "",
+  "local_model": "qwen3:8b",
+  "online_model": "claude-opus-5-5"
+}

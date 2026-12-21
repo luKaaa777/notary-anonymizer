@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Anonimizare documente notariale</title>
+  <link rel="icon" href="/static/icon.svg">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="top">
+    <h1 data-t="app_title"></h1>
+    <button type="button" class="plain" id="open-settings" data-t="settings"></button>
+  </header>
+
+  <p class="notice" id="notice" role="status" hidden></p>
+  <p class="message" id="message" role="status" hidden></p>
+  <div class="report" id="report"></div>
+
+  <main id="main-screen">
+    <button type="button" class="drop" id="drop">
+      <span class="drop-title" data-t="drop_zone"></span>
+      <span class="muted" data-t="formats"></span>
+    </button>
+    <input type="file" id="picker" multiple accept=".docx,.pdf" hidden>
+    <ul class="files" id="files"></ul>
+
+    <div class="options">
+      <fieldset>
+        <legend data-t="toggles_header"></legend>
+        <label class="switch"><span data-t="t_name"></span><input type="checkbox" role="switch" value="nume" checked></label>
+        <label class="switch"><span data-t="t_address"></span><input type="checkbox" role="switch" value="adresa" checked></label>
+        <label class="switch"><span data-t="t_cnp"></span><input type="checkbox" role="switch" value="cnp" checked></label>
+        <label class="switch"><span data-t="t_series"></span><input type="checkbox" role="switch" value="serie" checked></label>
+        <label class="switch"><span data-t="t_number"></span><input type="checkbox" role="switch" value="numar" checked></label>
+      </fieldset>
+
+      <fieldset>
+        <legend data-t="model_header"></legend>
+        <label class="radio"><input type="radio" name="model" value="local" checked><span data-t="model_local"></span></label>
+        <label class="radio"><input type="radio" name="model" value="online"><span data-t="model_online"></span></label>
+        <p class="warning" id="online-note" data-t="online_warning" hidden></p>
+        <p class="warning" id="health" hidden></p>
+        <p class="muted" data-t="model_unused"></p>
+      </fieldset>
+    </div>
+
+    <div class="actions">
+      <button type="button" class="primary" id="start" data-t="start" disabled></button>
+      <span id="progress" role="status"></span>
+    </div>
+  </main>
+
+  <dialog id="online-dialog" aria-labelledby="online-dialog-text">
+    <p id="online-dialog-text" data-t="online_warning"></p>
+    <form method="dialog" class="actions">
+      <button class="primary" value="yes" data-t="online_confirm"></button>
+      <button class="plain" value="no" data-t="cancel"></button>
+    </form>
+  </dialog>
+
+  <dialog id="settings-dialog" aria-labelledby="settings-title">
+    <h2 id="settings-title" data-t="settings"></h2>
+    <label class="field" id="local-model-field"><span data-t="local_model_name"></span><input type="text" id="local-model" autocomplete="off" spellcheck="false"></label>
+    <label class="field"><span data-t="api_key"></span><input type="password" id="api-key" autocomplete="off"></label>
+    <p class="muted" id="key-saved" data-t="api_key_saved" hidden></p>
+    <p class="muted" id="version"></p>
+    <div class="actions">
+      <button type="button" class="primary" id="save-settings" data-t="save"></button>
+      <button type="button" class="plain" id="close-settings" data-t="cancel"></button>
+    </div>
+  </dialog>
+
+  <script src="/static/app.js" type="module"></script>
+</body>
+</html>
