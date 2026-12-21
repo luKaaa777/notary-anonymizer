@@ -94,6 +94,10 @@ def main() -> None:
             shutil.copy2(file, tesseract / file.name)
     for language in ("eng", "osd"):
         shutil.copy2(installed / "tessdata" / f"{language}.traineddata", tesseract / "tessdata")
+    # The output formats ("tsv" is one) are small files Tesseract reads from here.
+    for folder in ("configs", "tessconfigs"):
+        shutil.copytree(installed / "tessdata" / folder, tesseract / "tessdata" / folder)
+    shutil.copy2(installed / "tessdata" / "pdf.ttf", tesseract / "tessdata")
     shutil.copy2(fetch(build, "ron.traineddata"), tesseract / "tessdata" / "ron.traineddata")
     print("parts ready in", build)
 

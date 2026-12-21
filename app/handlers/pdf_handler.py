@@ -121,7 +121,10 @@ def _ocr(page: pymupdf.Page) -> list[_Word]:
     # coordinates, which is what redaction uses.
     to_page = pymupdf.Matrix(72 / _OCR_DPI, 72 / _OCR_DPI) * page.derotation_matrix
     words = []
-    rows = csv.DictReader(io.StringIO(result.stdout.decode("utf-8", "replace")),
+    answer = result.stdout.decode("utf-8", "replace")
+    if not answer.startswith("level"):
+        raise AppError("err_ocr_missing")  # Tesseract without its word-table format
+    rows = csv.DictReader(io.StringIO(answer),
                           delimiter="\t", quoting=csv.QUOTE_NONE)
     for row in rows:
         if row.get("level") != "5" or not (row.get("text") or "").strip():

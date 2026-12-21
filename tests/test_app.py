@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 
 from app import main
 from app.errors import ModelUnavailable
+from app.version import VERSION
 
 from .deeds import DEEDS, hidden_strings
 from .make_fixtures import FIXTURES
@@ -187,7 +188,7 @@ def test_settings_are_saved_privately_and_the_key_is_never_sent_back(client, tmp
     assert client.get("/api/settings").json()["api_key_set"] is False
     answer = client.post("/api/settings", json={"api_key": " sk-secret ", "local_model": "x"})
     assert answer.json() == {"local_model": "x", "api_key_set": True,
-                             "bundled_model": False, "version": "0.0.0-dev"}
+                             "bundled_model": False, "version": VERSION}
     file = tmp_path / "folder" / "config.json"
     assert json.loads(file.read_text())["api_key"] == "sk-secret"
     if os.name != "nt":  # Windows keeps a user's files private by folder, not by mode
